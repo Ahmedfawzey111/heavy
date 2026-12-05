@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e4e4e7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gym Log">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<script>
+(function () {
+  var t;
+  try { t = localStorage.getItem("gym-log-theme"); } catch (e) {}
+  if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="stylesheet" href="style.css">
+<title>Gym Log</title>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="i-gym" viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+</defs>
+</svg>
+
+<div class="frame">
+<aside class="side">
+<div class="brand">
+<svg class="logo"><use href="#i-gym"/></svg>
+<span>Gym Log</span>
+</div>
+<nav class="menu">
+<a class="nav-link active" href="#overview"><svg class="ic"><use href="#i-grid"/></svg>Dashboard</a>
+<a class="nav-link" href="#workout"><svg class="ic"><use href="#i-gym"/></svg>Workout</a>
+<a class="nav-link" href="#recent"><svg class="ic"><use href="#i-chart"/></svg>History</a>
+</nav>
+<div class="side-foot">
+<p class="side-label">Today</p>
+<p id="sideDate"></p>
+</div>
+</aside>
+
+<main class="main">
+<header class="bar">
+<div>
+<h1 id="greet">Hello</h1>
+<p id="date" class="muted"></p>
+</div>
+<div class="actions">
+<button id="installBtn" class="pill alt" type="button" hidden><svg class="ic"><use href="#i-download"/></svg>Install app</button>
+<button id="addExBtn" class="pill" type="button"><svg class="ic"><use href="#i-plus"/></svg>Add exercise</button>
+<button id="themeBtn" class="round" type="button" aria-label="Switch light or dark mode">
+<svg class="ic sun"><use href="#i-sun"/></svg>
+<svg class="ic moon"><use href="#i-moon"/></svg>
+</button>
+</div>
+</header>
+
+<div id="installHelp" class="help card" hidden>
+<p id="installText"></p>
+<button id="installClose" class="del" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+</div>
+
+<nav id="daysNav" class="days-nav" aria-label="Training days"></nav>
+
+<div class="dash">
+<article id="overview" class="feature c-over">
+<h2 id="sessionTitle">Today's session</h2>
+<div class="bignums">
+<div><strong id="bigSets">0</strong><span>sets done<br>this session</span></div>
+<div class="sep"><strong id="bigVol">0</strong><span>kg volume<br>this session</span></div>
+</div>
+<div class="meter"><i id="meter"></i></div>
+<div class="tiles">
+<div class="tile hi"><strong id="tEx">0</strong><span>Exercises</span></div>
+<div class="tile"><strong id="tSets">0</strong><span>Sets planned</span></div>
+<div class="tile"><strong id="tTop">0</strong><span>Top lift kg</span></div>
+</div>
+</article>
+
+<article class="card c-week">
+<h2>Last 7 days</h2>
+<p class="legend"><i></i>Volume of finished workouts (kg)</p>
+<div id="bars" class="bars"></div>
+</article>
+
+<article class="card c-ring">
+<h2>Session progress</h2>
+<div class="ringRow">
+<div id="ring" class="ring"><span id="ringText">0%</span></div>
+<ul class="keys">
+<li><i class="k1"></i>Sets <b id="kSets">0/0</b></li>
+<li><i class="k2"></i>Exercises <b id="kEx">0/0</b></li>
+<li><i class="k3"></i>This week <b id="kWeek">0</b></li>
+</ul>
+</div>
+<button id="finishBtn" class="btn" type="button" disabled>Finish workout</button>
+</article>
+
+<section id="workout" class="c-work">
+<div class="head"><h2>Workout plan</h2></div>
+<input id="dayTitle" class="dayTitle" type="text" placeholder="Name this day, e.g. Push day" autocomplete="off">
+<div id="exList" class="exlist"></div>
+<p id="exEmpty" class="empty">Rest day. Tap Add exercise to build the plan for this day.</p>
+</section>
+
+<section id="recent" class="c-recent">
+<div class="head"><h2>Recent workouts</h2></div>
+<div id="recentList" class="recent"></div>
+<p id="recentEmpty" class="empty">Press Finish workout after training to save it here.</p>
+</section>
+</div>
+</main>
+</div>
+
+<nav class="bnav">
+<a class="nav-link active" href="#overview" aria-label="Dashboard"><svg class="ic"><use href="#i-grid"/></svg></a>
+<a class="nav-link" href="#workout" aria-label="Workout"><svg class="ic"><use href="#i-gym"/></svg></a>
+<a class="nav-link" href="#recent" aria-label="History"><svg class="ic"><use href="#i-chart"/></svg></a>
+</nav>
+
+<dialog id="exDialog">
+<form id="exForm" class="dform">
+<h2 id="dlgTitle">Add exercise</h2>
+<input id="fName" type="text" placeholder="Exercise, e.g. Bench Press" autocomplete="off" required>
+<label>Sets<input id="fSets" type="number" min="1" inputmode="numeric" required></label>
+<label>Reps<input id="fReps" type="number" min="1" inputmode="numeric" required></label>
+<label>Kg<input id="fKg" type="number" min="0" step="0.5" inputmode="decimal" required></label>
+<div class="dbtns">
+<button id="dlgCancel" class="btn alt" type="button">Cancel</button>
+<button class="btn" type="submit">Save</button>
+</div>
+</form>
+</dialog>
+
+<script src="script.js"></script>
+</body>
+</html>
