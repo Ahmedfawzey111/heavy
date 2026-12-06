@@ -486,3 +486,34 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .dform h2 { margin-bottom: 0; }
 .dform label { display: grid; gap: 4px; color: var(--muted); font-size: 0.8rem; }
 .dbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+
+.splitbar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.splitbar[hidden] { display: none; }
+.splitbar .dayTitle { margin-bottom: 0; flex: 1; }
+.splitbar .del { width: 44px; height: 44px; background: var(--card); border-radius: 50%; }
+
+.dpill { position: relative; flex: 1 0 auto; min-width: 96px; }
+.dpill .pn { display: block; max-width: 110px; margin: 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dpill.addsplit { flex: 0 0 auto; padding: 10px 18px; background: transparent; border: 2px dashed var(--muted); color: var(--text); }
+
+.ok {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--btn);
+  color: var(--btn-text);
+  vertical-align: middle;
+}
+
+.ok .ic { width: 12px; height: 12px; stroke-width: 3.5; }
+.feature .ok { background: var(--feature-text); color: var(--feature); }
+.exname { display: flex; align-items: center; gap: 8px; }
+.exname .ok { margin-left: 0; }
+.dpill .ok { position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; margin: 0; }
+.dpill .ok .ic { width: 10px; height: 10px; }
+.dpill.sel .ok { background: var(--btn-text); color: var(--btn); }
+.ring .ic { position: relative; width: 34px; height: 34px; stroke-width: 3; }

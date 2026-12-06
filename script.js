@@ -1,8 +1,6 @@
 const KEY = "gym-log-v1";
 const THEME_KEY = "gym-log-theme";
-const ORDER = [1, 2, 3, 4, 5, 6, 0];
-const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const OLD_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function $(id) {
   return document.getElementById(id);
@@ -10,6 +8,15 @@ function $(id) {
 
 function icon(name) {
   return '<svg class="ic"><use href="#i-' + name + '"/></svg>';
+}
+
+function badge() {
+  const b = document.createElement("span");
+  b.className = "ok";
+  b.innerHTML = icon("check");
+  b.setAttribute("role", "img");
+  b.setAttribute("aria-label", "Completed");
+  return b;
 }
 
 function dayKey(date) {
@@ -20,20 +27,22 @@ function fmt(n) {
   return Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 });
 }
 
-function emptyPlan() {
-  return Array.from({ length: 7 }, function () {
-    return { title: "", exercises: [] };
-  });
-}
-
 function load() {
-  let state = { plan: emptyPlan(), logs: {}, history: [] };
+  const state = { splits: [], logs: {}, history: [] };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && Array.isArray(saved.plan) && saved.plan.length === 7) {
-      state.plan = saved.plan;
-      state.logs = saved.logs && typeof saved.logs === "object" ? saved.logs : {};
-      state.history = Array.isArray(saved.history) ? saved.history : [];
+    if (saved) {
+      if (Array.isArray(saved.history)) state.history = saved.history;
+      if (Array.isArray(saved.splits)) {
+        state.splits = saved.splits;
+        if (saved.logs && typeof saved.logs === "object") state.logs = saved.logs;
+      } else if (Array.isArray(saved.plan)) {
+        saved.plan.forEach(function (d, i) {
+          if (d && (d.title || (d.exercises && d.exercises.length))) {
+            state.splits.push({ id: Date.now() + i, name: d.title || OLD_NAMES[i], exercises: d.exercises || [] });
+          }
+        });
+      }
     }
   } catch (e) {}
   const today = dayKey(new Date());
@@ -44,7 +53,7 @@ function load() {
 }
 
 let state = load();
-let selectedDay = new Date().getDay();
+let selectedId = state.splits.length ? state.splits[0].id : null;
 let editingId = null;
 
 function save() {
@@ -71,24 +80,41 @@ $("greet").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoo
 $("date").textContent = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 $("sideDate").textContent = now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
-function currentDay() {
-  return state.plan[selectedDay];
+function currentSplit() {
+  return (
+    state.splits.find(function (s) {
+      return s.id === selectedId;
+    }) || null
+  );
 }
 
-function dayLogs() {
-  const k = dayKey(new Date()) + "|" + selectedDay;
+function logKey(split) {
+  return dayKey(new Date()) + "|" + split.id;
+}
+
+function setsFor(split, ex) {
+  const k = logKey(split);
   if (!state.logs[k]) state.logs[k] = {};
-  return state.logs[k];
-}
-
-function setsFor(ex) {
-  const logs = dayLogs();
+  const logs = state.logs[k];
   if (!logs[ex.id]) {
     logs[ex.id] = Array.from({ length: ex.sets }, function () {
       return { kg: ex.kg, reps: ex.reps, done: false };
     });
   }
   return logs[ex.id];
+}
+
+function allDone(sets) {
+  return sets.length > 0 && sets.every(function (s) { return s.done; });
+}
+
+function isSplitDone(split) {
+  if (!split.exercises.length) return false;
+  const logs = state.logs[logKey(split)];
+  if (!logs) return false;
+  return split.exercises.every(function (ex) {
+    return logs[ex.id] && allDone(logs[ex.id]);
+  });
 }
 
 function lookup(name) {
@@ -123,62 +149,93 @@ function hintText(name) {
 }
 
 function stats() {
-  const day = currentDay();
-  let setsTotal = 0, setsDone = 0, volume = 0, top = 0, exDone = 0;
-  day.exercises.forEach(function (ex) {
-    const sets = setsFor(ex);
-    setsTotal += sets.length;
-    if (sets.length && sets.every(function (s) { return s.done; })) exDone++;
+  const split = currentSplit();
+  const out = { exCount: 0, exDone: 0, setsTotal: 0, setsDone: 0, volume: 0, top: 0 };
+  if (!split) return out;
+  out.exCount = split.exercises.length;
+  split.exercises.forEach(function (ex) {
+    const sets = setsFor(split, ex);
+    out.setsTotal += sets.length;
+    if (allDone(sets)) out.exDone++;
     sets.forEach(function (s) {
       if (s.done) {
-        setsDone++;
-        volume += s.kg * s.reps;
-        top = Math.max(top, s.kg);
+        out.setsDone++;
+        out.volume += s.kg * s.reps;
+        out.top = Math.max(out.top, s.kg);
       }
     });
   });
-  return { exCount: day.exercises.length, exDone: exDone, setsTotal: setsTotal, setsDone: setsDone, volume: volume, top: top };
+  return out;
 }
 
-function renderDays() {
-  const nav = $("daysNav");
+function addSplit() {
+  const id = Date.now();
+  state.splits.push({ id: id, name: "Split " + (state.splits.length + 1), exercises: [] });
+  selectedId = id;
+  update();
+}
+
+function renderSplits() {
+  const nav = $("splitNav");
   nav.replaceChildren();
-  ORDER.forEach(function (idx) {
+  state.splits.forEach(function (split) {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "dpill" + (idx === selectedDay ? " sel" : "") + (idx === new Date().getDay() ? " today" : "");
-    b.textContent = SHORT[idx];
+    b.className = "dpill" + (split.id === selectedId ? " sel" : "");
+    const name = document.createElement("span");
+    name.className = "pn";
+    name.textContent = split.name || "Untitled";
     const small = document.createElement("small");
-    const day = state.plan[idx];
-    small.textContent = day.title || (day.exercises.length ? "Train" : "Rest");
-    b.appendChild(small);
+    const n = split.exercises.length;
+    small.textContent = n + (n === 1 ? " exercise" : " exercises");
+    b.append(name, small);
+    if (isSplitDone(split)) b.appendChild(badge());
     b.addEventListener("click", function () {
-      selectedDay = idx;
+      selectedId = split.id;
       update();
     });
     nav.appendChild(b);
   });
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "dpill addsplit";
+  add.textContent = "+ Add split";
+  add.addEventListener("click", function () {
+    addSplit();
+    $("dayTitle").focus();
+    $("dayTitle").select();
+  });
+  nav.appendChild(add);
+
+  const split = currentSplit();
+  $("splitBar").hidden = !split;
   const input = $("dayTitle");
-  if (document.activeElement !== input) input.value = currentDay().title;
+  if (split && document.activeElement !== input) input.value = split.name;
 }
 
 function renderExercises() {
   const list = $("exList");
   list.replaceChildren();
-  const day = currentDay();
-  $("exEmpty").hidden = day.exercises.length > 0;
+  const split = currentSplit();
+  $("exEmpty").hidden = !!(split && split.exercises.length);
+  $("exEmpty").textContent = split ? "No exercises in this split yet. Tap Add exercise to start." : "Create your first split, for example Push, Pull or Legs.";
+  if (!split) return;
 
-  day.exercises.forEach(function (ex) {
-    const sets = setsFor(ex);
+  split.exercises.forEach(function (ex) {
+    const sets = setsFor(split, ex);
+    const done = allDone(sets);
     const card = document.createElement("article");
-    card.className = "excard" + (sets.length && sets.every(function (s) { return s.done; }) ? " done" : "");
+    card.className = "excard" + (done ? " done" : "");
 
     const head = document.createElement("div");
     head.className = "exhead";
     const info = document.createElement("div");
     const name = document.createElement("div");
     name.className = "exname";
-    name.textContent = ex.name;
+    const nameText = document.createElement("span");
+    nameText.textContent = ex.name;
+    name.appendChild(nameText);
+    if (done) name.appendChild(badge());
     const meta = document.createElement("div");
     meta.className = "exmeta";
     meta.textContent = "Plan: " + ex.sets + " \u00d7 " + ex.reps + " @ " + fmt(ex.kg) + " kg";
@@ -207,8 +264,8 @@ function renderExercises() {
     del.setAttribute("aria-label", "Delete exercise");
     del.innerHTML = icon("x");
     del.addEventListener("click", function () {
-      if (!confirm("Delete " + ex.name + " from this day's plan?")) return;
-      day.exercises = day.exercises.filter(function (x) { return x.id !== ex.id; });
+      if (!confirm("Delete " + ex.name + " from this split?")) return;
+      split.exercises = split.exercises.filter(function (x) { return x.id !== ex.id; });
       clearLogs(ex.id);
       update();
     });
@@ -311,9 +368,12 @@ function weekCount() {
 
 function renderStats() {
   const s = stats();
-  const day = currentDay();
+  const split = currentSplit();
   const percent = s.setsTotal ? Math.round((s.setsDone / s.setsTotal) * 100) : 0;
-  $("sessionTitle").textContent = day.title || FULL[selectedDay];
+  const complete = s.setsTotal > 0 && s.setsDone === s.setsTotal;
+  const title = $("sessionTitle");
+  title.textContent = split && split.name ? split.name : "Workout";
+  if (complete) title.appendChild(badge());
   $("bigSets").textContent = s.setsDone;
   $("bigVol").textContent = fmt(s.volume);
   $("meter").style.width = percent + "%";
@@ -321,10 +381,12 @@ function renderStats() {
   $("tSets").textContent = s.setsTotal;
   $("tTop").textContent = fmt(s.top);
   $("ring").style.setProperty("--p", percent);
-  $("ringText").textContent = percent + "%";
+  if (complete) $("ringText").innerHTML = icon("check");
+  else $("ringText").textContent = percent + "%";
   $("kSets").textContent = s.setsDone + "/" + s.setsTotal;
   $("kEx").textContent = s.exDone + "/" + s.exCount;
-  $("kWeek").textContent = weekCount() + (weekCount() === 1 ? " workout" : " workouts");
+  const w = weekCount();
+  $("kWeek").textContent = w + (w === 1 ? " workout" : " workouts");
   $("finishBtn").disabled = s.setsDone === 0;
 }
 
@@ -402,7 +464,7 @@ function refresh() {
 }
 
 function update() {
-  renderDays();
+  renderSplits();
   renderExercises();
   renderStats();
   renderBars();
@@ -430,6 +492,7 @@ function openDialog(ex) {
 }
 
 $("addExBtn").addEventListener("click", function () {
+  if (!currentSplit()) addSplit();
   $("workout").scrollIntoView({ behavior: "smooth", block: "start" });
   openDialog(null);
 });
@@ -440,41 +503,54 @@ $("dlgCancel").addEventListener("click", function () {
 
 $("exForm").addEventListener("submit", function (e) {
   e.preventDefault();
+  const split = currentSplit();
   const name = $("fName").value.trim();
-  if (!name) return;
+  if (!split || !name) return;
   const data = {
     name: name,
     sets: Math.max(1, parseInt($("fSets").value, 10) || 1),
     reps: Math.max(1, parseInt($("fReps").value, 10) || 1),
     kg: Math.max(0, parseFloat($("fKg").value) || 0)
   };
-  const day = currentDay();
   if (editingId) {
-    const ex = day.exercises.find(function (x) { return x.id === editingId; });
+    const ex = split.exercises.find(function (x) { return x.id === editingId; });
     if (ex) {
       Object.assign(ex, data);
       clearLogs(ex.id);
     }
   } else {
-    day.exercises.push(Object.assign({ id: Date.now() }, data));
+    split.exercises.push(Object.assign({ id: Date.now() }, data));
   }
   dlg.close();
   update();
 });
 
 $("dayTitle").addEventListener("input", function () {
-  currentDay().title = $("dayTitle").value.trim();
-  renderDays();
+  const split = currentSplit();
+  if (!split) return;
+  split.name = $("dayTitle").value.trim();
+  renderSplits();
   renderStats();
   save();
 });
 
+$("delSplit").addEventListener("click", function () {
+  const split = currentSplit();
+  if (!split) return;
+  if (!confirm("Delete " + (split.name || "this split") + " and all its exercises?")) return;
+  delete state.logs[logKey(split)];
+  state.splits = state.splits.filter(function (s) { return s.id !== split.id; });
+  selectedId = state.splits.length ? state.splits[0].id : null;
+  update();
+});
+
 $("finishBtn").addEventListener("click", function () {
-  const day = currentDay();
+  const split = currentSplit();
+  if (!split) return;
   const exercises = [];
   let volume = 0, sets = 0, top = 0, planned = 0;
-  day.exercises.forEach(function (ex) {
-    const all = setsFor(ex);
+  split.exercises.forEach(function (ex) {
+    const all = setsFor(split, ex);
     planned += all.length;
     const done = all.filter(function (s) { return s.done; });
     if (!done.length) return;
@@ -492,8 +568,7 @@ $("finishBtn").addEventListener("click", function () {
   state.history.push({
     date: dayKey(new Date()),
     ts: Date.now(),
-    day: selectedDay,
-    title: day.title,
+    title: split.name,
     volume: volume,
     sets: sets,
     planned: planned,
@@ -501,7 +576,7 @@ $("finishBtn").addEventListener("click", function () {
     exercises: exercises
   });
   state.history = state.history.slice(-300);
-  delete state.logs[dayKey(new Date()) + "|" + selectedDay];
+  delete state.logs[logKey(split)];
   update();
 });
 

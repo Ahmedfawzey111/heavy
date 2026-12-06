@@ -75,11 +75,11 @@
 <button id="installClose" class="del" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
 </div>
 
-<nav id="daysNav" class="days-nav" aria-label="Training days"></nav>
+<nav id="splitNav" class="days-nav" aria-label="Workout splits"></nav>
 
 <div class="dash">
 <article id="overview" class="feature c-over">
-<h2 id="sessionTitle">Today's session</h2>
+<h2 id="sessionTitle">Workout</h2>
 <div class="bignums">
 <div><strong id="bigSets">0</strong><span>sets done<br>this session</span></div>
 <div class="sep"><strong id="bigVol">0</strong><span>kg volume<br>this session</span></div>
@@ -113,9 +113,12 @@
 
 <section id="workout" class="c-work">
 <div class="head"><h2>Workout plan</h2></div>
-<input id="dayTitle" class="dayTitle" type="text" placeholder="Name this day, e.g. Push day" autocomplete="off">
+<div id="splitBar" class="splitbar">
+<input id="dayTitle" class="dayTitle" type="text" placeholder="Split name, e.g. Push day" autocomplete="off">
+<button id="delSplit" class="del" type="button" aria-label="Delete split"><svg class="ic"><use href="#i-x"/></svg></button>
+</div>
 <div id="exList" class="exlist"></div>
-<p id="exEmpty" class="empty">Rest day. Tap Add exercise to build the plan for this day.</p>
+<p id="exEmpty" class="empty">No exercises yet.</p>
 </section>
 
 <section id="recent" class="c-recent">
