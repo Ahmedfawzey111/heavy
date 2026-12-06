@@ -1,4 +1,4 @@
-const CACHE = "gym-log-v2";
+const CACHE = "gym-log-v3";
 const FILES = [
   "./",
   "./index.html",

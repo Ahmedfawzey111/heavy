@@ -117,6 +117,13 @@ function isSplitDone(split) {
   });
 }
 
+function finishedToday(split) {
+  const key = dayKey(new Date());
+  return state.history.some(function (h) {
+    return h.date === key && h.splitId === split.id;
+  });
+}
+
 function lookup(name) {
   const n = name.trim().toLowerCase();
   let last = null;
@@ -189,7 +196,7 @@ function renderSplits() {
     const n = split.exercises.length;
     small.textContent = n + (n === 1 ? " exercise" : " exercises");
     b.append(name, small);
-    if (isSplitDone(split)) b.appendChild(badge());
+    if (isSplitDone(split) || finishedToday(split)) b.appendChild(badge());
     b.addEventListener("click", function () {
       selectedId = split.id;
       update();
@@ -437,6 +444,7 @@ function renderRecent() {
     top.className = "rtop";
     const title = document.createElement("strong");
     title.textContent = date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (h.title ? " \u00b7 " + h.title : "");
+    if (percent === 100) title.appendChild(badge());
     const mini = document.createElement("span");
     mini.className = "mini";
     mini.style.setProperty("--p", percent);
@@ -476,6 +484,22 @@ function clearLogs(id) {
   Object.keys(state.logs).forEach(function (k) {
     delete state.logs[k][id];
   });
+}
+
+let toastTimer;
+
+function showToast(text) {
+  const t = $("toast");
+  t.replaceChildren();
+  t.appendChild(badge());
+  const s = document.createElement("span");
+  s.textContent = text;
+  t.appendChild(s);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () {
+    t.hidden = true;
+  }, 2600);
 }
 
 const dlg = $("exDialog");
@@ -567,6 +591,7 @@ $("finishBtn").addEventListener("click", function () {
   if (!sets) return;
   state.history.push({
     date: dayKey(new Date()),
+    splitId: split.id,
     ts: Date.now(),
     title: split.name,
     volume: volume,
@@ -578,6 +603,7 @@ $("finishBtn").addEventListener("click", function () {
   state.history = state.history.slice(-300);
   delete state.logs[logKey(split)];
   update();
+  showToast("Workout saved");
 });
 
 document.querySelectorAll(".nav-link").forEach(function (link) {
